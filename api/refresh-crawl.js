@@ -4,7 +4,7 @@ export default async function handler(req, res) {
   const githubToken = process.env.GITHUB_TOKEN;
   const githubRepo = "mnms406-bit/shelldon-vercel";
   const githubPath = "data/crawl-data.json";
-  const store = process.env.SHOPIFY_STORE_DOMAIN || "enajif.com";
+  const store = (process.env.SHOPIFY_STORE_DOMAIN || "enajif.com").trim();
   const shop = store.replace(/^https?:\/\//, "").replace(/\/+$/, "");
   const base = `https://${shop}`;
 
@@ -12,8 +12,8 @@ export default async function handler(req, res) {
     return res.status(400).json({ status: "error", message: "Missing env: GITHUB_TOKEN" });
   }
 
-  const strip = (html = "") =>
-    html.replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
+  const strip = (html) =>
+    String(html ?? "").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
 
   async function fetchAll(path, key) {
     let out = [];
@@ -40,8 +40,8 @@ export default async function handler(req, res) {
 
     const products = rawProducts.map((p) => ({
       id: String(p.id),
-      title: p.title,
-      handle: p.handle,
+      title: p.title || "",
+      handle: p.handle || "",
       description: strip(p.body_html).slice(0, 2000),
       onlineStoreUrl: `${base}/products/${p.handle}`,
       tags: p.tags || [],
@@ -49,16 +49,16 @@ export default async function handler(req, res) {
     }));
     const collections = rawCollections.map((c) => ({
       id: String(c.id),
-      title: c.title,
-      handle: c.handle,
+      title: c.title || "",
+      handle: c.handle || "",
       description: strip(c.description),
       onlineStoreUrl: `${base}/collections/${c.handle}`,
       products_count: c.products_count || 0,
     }));
     const pages = rawPages.map((pg) => ({
       id: String(pg.id),
-      title: pg.title,
-      handle: pg.handle,
+      title: pg.title || "",
+      handle: pg.handle || "",
       body: strip(pg.body_html).slice(0, 6000),
       onlineStoreUrl: `${base}/pages/${pg.handle}`,
     }));
