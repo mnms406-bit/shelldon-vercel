@@ -7,6 +7,7 @@ export default async function handler(req, res) {
   const store = (process.env.SHOPIFY_STORE_DOMAIN || "enajif.com").trim();
   const shop = store.replace(/^https?:\/\//, "").replace(/\/+$/, "");
   const base = `https://${shop}`;
+  const publicBase = "https://enajif.com";
 
   if (!githubToken) {
     return res.status(400).json({ status: "error", message: "Missing env: GITHUB_TOKEN" });
@@ -43,7 +44,7 @@ export default async function handler(req, res) {
       title: p.title || "",
       handle: p.handle || "",
       description: strip(p.body_html).slice(0, 2000),
-      onlineStoreUrl: `${base}/products/${p.handle}`,
+      onlineStoreUrl: `${publicBase}/products/${p.handle}`,
       tags: p.tags || [],
       available: (p.variants || []).some((v) => v.available),
     }));
@@ -52,7 +53,7 @@ export default async function handler(req, res) {
       title: c.title || "",
       handle: c.handle || "",
       description: strip(c.description),
-      onlineStoreUrl: `${base}/collections/${c.handle}`,
+      onlineStoreUrl: `${publicBase}/collections/${c.handle}`,
       products_count: c.products_count || 0,
     }));
     const pages = rawPages.map((pg) => ({
@@ -60,10 +61,10 @@ export default async function handler(req, res) {
       title: pg.title || "",
       handle: pg.handle || "",
       body: strip(pg.body_html).slice(0, 6000),
-      onlineStoreUrl: `${base}/pages/${pg.handle}`,
+      onlineStoreUrl: `${publicBase}/pages/${pg.handle}`,
     }));
 
-    const crawlData = { timestamp: new Date().toISOString(), store: base, products, collections, pages };
+    const crawlData = { timestamp: new Date().toISOString(), store: publicBase, products, collections, pages };
     const content = Buffer.from(JSON.stringify(crawlData)).toString("base64");
 
     const checkRes = await fetch(`https://api.github.com/repos/${githubRepo}/contents/${githubPath}`, {
