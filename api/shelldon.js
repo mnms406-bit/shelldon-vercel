@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   const message = (req.query.message || req.body?.message || '').toString().slice(0, 500);
   if (!message) return res.status(400).json({ reply: 'Please provide a message.' });
 
-  const strip = (html = '') => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const strip = (html) => String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   const base = 'https://enajif.com';
 
   async function fetchLiveStore() {
@@ -40,17 +40,17 @@ export default async function handler(req, res) {
     return {
       timestamp: new Date().toISOString(),
       products: products.map((p) => ({
-        title: p.title,
+        title: p.title || '',
         description: strip(p.body_html).slice(0, 150),
         onlineStoreUrl: `${base}/products/${p.handle}`,
       })),
       collections: collections.map((c) => ({
-        title: c.title,
+        title: c.title || '',
         description: strip(c.description).slice(0, 150),
         onlineStoreUrl: `${base}/collections/${c.handle}`,
       })),
       pages: pages.map((pg) => ({
-        title: pg.title,
+        title: pg.title || '',
         body: strip(pg.body_html).slice(0, 150),
         onlineStoreUrl: `${base}/pages/${pg.handle}`,
       })),
