@@ -51,7 +51,7 @@ export default async function handler(req, res) {
       })),
       pages: pages.map((pg) => ({
         title: pg.title || '',
-        body: strip(pg.body_html).slice(0, 150),
+        body: strip(pg.body_html).slice(0, 3000),
         onlineStoreUrl: `${base}/pages/${pg.handle}`,
       })),
     };
@@ -81,7 +81,16 @@ export default async function handler(req, res) {
 
   let context = '';
   if (crawlData) {
+    const pageText = (crawlData.pages || []).map((pg) => strip(pg.body || '')).join(' ');
+    const policyFacts = (pageText.match(/[^.!?]*(?:\$50\+|free shipping)[^.!?]*[.!?]?/gi) || [])
+      .filter((s) => /\$50/.test(s) && !/\$35/.test(s))
+      .slice(0, 3)
+      .map((s) => s.trim().replace(/&amp;/g, '&'))
+      .filter(Boolean);
     context = `
+      STORE POLICY FACTS (from our pages):
+      ${policyFacts.length ? policyFacts.map((s) => `• ${s}`).join('\n') : '(none found)'}
+
       PRODUCTS:
       ${(crawlData.products || []).map((p) => `• ${p.title}: ${p.description?.slice(0, 150) || 'No description'} ${p.onlineStoreUrl || ''}`).join('\n')}
 
@@ -89,7 +98,7 @@ export default async function handler(req, res) {
       ${(crawlData.collections || []).map((c) => `• ${c.title}: ${c.description?.slice(0, 150) || 'No description'} ${c.onlineStoreUrl || ''}`).join('\n')}
 
       PAGES:
-      ${(crawlData.pages || []).map((pg) => `• ${pg.title}: ${(pg.body || '').slice(0, 150) || 'No description'} ${pg.onlineStoreUrl || ''}`).join('\n')}
+      ${(crawlData.pages || []).map((pg) => `• ${pg.title}: ${(pg.body || '').slice(0, 1200) || 'No description'} ${pg.onlineStoreUrl || ''}`).join('\n')}
     `;
   }
 
