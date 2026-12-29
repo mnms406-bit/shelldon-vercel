@@ -1,11 +1,3 @@
-Not a legal barrier — those 403s are bot protection against Vercel's datacenter IP. Impressions Magazine publishes an official public RSS feed specifically for syndication, and rss2json is a free public CORS feed reader (no API key, no private access). Displaying headline + short description + link with source attribution is standard RSS aggregation. I verified the browser can fetch it live: the widget switched to real Dec 18 Impressions articles with "auto-refreshes every 6 hours".
-
-Paste both updated files below — after that, no manual updates or API keys ever:
-
-api/industry-news.js in mnms406-bit/shelldon-vercel → commit + redeploy (now reads the RSS feed via rss2json; "live": true = server-side working).
-Replace the page snippet with industry-updates.html → if Vercel ever gets blocked again, the visitor's browser fetches the same public RSS feed directly, so it still auto-updates.
-api/industry-news.js:
-
 // api/industry-news.js - auto-updating custom-print / print-on-demand industry headlines
 // Reads the publisher's official public RSS feed via the public rss2json API (no API key needed).
 // No env vars needed. Public CORS so the industry-updates widget can call it directly.
@@ -91,32 +83,37 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'public, s-maxage=21600, stale-while-revalidate=86400');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  if (Date.now() - cache.at < TTL && cache.items.length) {
-    return res.status(200).json({ updatedAt: new Date(cache.at).toISOString(), live: cache.live, articles: cache.items });
+  let debug = {};
+  try {
+    if (Date.now() - cache.at < TTL && cache.items.length) {
+      return res.status(200).json({ updatedAt: new Date(cache.at).toISOString(), live: cache.live, articles: cache.items });
+    }
+
+    const results = await Promise.allSettled(FEEDS.map(fetchFeed));
+    FEEDS.forEach((f, i) => {
+      debug[f.source] = results[i].status === 'fulfilled' ? `${results[i].value.length} items` : String(results[i].reason?.message || results[i].reason).slice(0, 160);
+    });
+
+    const seen = new Set();
+    const articles = results
+      .filter((r) => r.status === 'fulfilled')
+      .flatMap((r) => r.value)
+      .filter((a) => a && a.title && a.link && INCLUDE.test(`${a.title} ${a.description}`) && !EXCLUDE.test(`${a.title} ${a.description}`))
+      .filter((a) => (seen.has(a.link) ? false : (seen.add(a.link), true)))
+      .sort((a, b) => Date.parse(b.date || 0) - Date.parse(a.date || 0))
+      .slice(0, 30);
+
+    const finalArticles = articles.length ? articles : BUILTIN;
+    cache = { at: Date.now(), items: finalArticles, live: articles.length > 0 };
+    return res.status(200).json({
+      updatedAt: new Date(cache.at).toISOString(),
+      live: articles.length > 0,
+      debug,
+      sources: FEEDS.map((f) => f.source),
+      articles: finalArticles,
+    });
+  } catch (err) {
+    debug.error = String(err?.message || err).slice(0, 160);
+    return res.status(200).json({ updatedAt: new Date().toISOString(), live: false, debug, sources: [], articles: BUILTIN });
   }
-
-  const results = await Promise.allSettled(FEEDS.map(fetchFeed));
-  const debug = {};
-  FEEDS.forEach((f, i) => {
-    debug[f.source] = results[i].status === 'fulfilled' ? `${results[i].value.length} items` : String(results[i].reason?.message || results[i].reason).slice(0, 160);
-  });
-
-  const seen = new Set();
-  const articles = results
-    .filter((r) => r.status === 'fulfilled')
-    .flatMap((r) => r.value)
-    .filter((a) => a && a.title && a.link && INCLUDE.test(`${a.title} ${a.description}`) && !EXCLUDE.test(`${a.title} ${a.description}`))
-    .filter((a) => (seen.has(a.link) ? false : (seen.add(a.link), true)))
-    .sort((a, b) => Date.parse(b.date || 0) - Date.parse(a.date || 0))
-    .slice(0, 30);
-
-  const finalArticles = articles.length ? articles : BUILTIN;
-  cache = { at: Date.now(), items: finalArticles, live: articles.length > 0 };
-  return res.status(200).json({
-    updatedAt: new Date(cache.at).toISOString(),
-    live: articles.length > 0,
-    debug,
-    sources: FEEDS.map((f) => f.source),
-    articles: finalArticles,
-  });
 }
